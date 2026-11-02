@@ -1186,8 +1186,15 @@ class ElksLodgeMeeting(models.Model):
         Sort: ASCENDING by x_event_date — nearest upcoming event
         first (Secretary reads the soonest-happening items to the
         floor first, then works down the calendar).  Formatted as
-        bullet points.  Window: today (meeting_date) through +60
-        days."""
+        bullet points.
+
+        Window: today (meeting_date) through +180 days (~6 months).
+        Previously 60 days — bumped so a monthly meeting agenda
+        surfaces fundraisers, concerts, and seasonal events that
+        the Secretary is announcing a quarter or two in advance.
+        The year-rollover edge (meeting in Nov, event in Jan) is
+        now covered without re-generating.  Formatted date keys off
+        the year too so events far enough out don't collide."""
         try:
             Task = self.env['project.task']
             if 'x_is_event' not in Task._fields:
@@ -1199,25 +1206,32 @@ class ElksLodgeMeeting(models.Model):
             ('parent_id', '=', False),
             ('x_event_date', '>=', self.meeting_date),
             ('x_event_date', '<=',
-                self.meeting_date + timedelta(days=60)),
-        ], order='x_event_date asc', limit=50)
+                self.meeting_date + timedelta(days=180)),
+        ], order='x_event_date asc', limit=200)
         if upcoming:
+            md_year = self.meeting_date.year
             lines = []
             for ev in upcoming:
                 ed = getattr(ev, 'x_event_date', '')
-                # Format the date nicely (e.g. "Oct 24") if possible
+                # Format the date — include year when the event
+                # falls into the following calendar year, so an
+                # Oct meeting listing a Jan event reads as
+                # "Jan 15, 2027" instead of just "Jan 15".
                 try:
-                    ed_str = ed.strftime("%b %d") if ed else ''
+                    if ed and ed.year != md_year:
+                        ed_str = ed.strftime("%b %d, %Y")
+                    elif ed:
+                        ed_str = ed.strftime("%b %d")
+                    else:
+                        ed_str = ''
                 except AttributeError:
                     ed_str = str(ed)
                 lines.append("• %s — %s" % (ed_str, ev.name))
             self.community_activities = "\n".join(lines)
         else:
-            # Log so the Secretary can see the query returned nothing
-            # rather than silently getting a blank section.
             _logger.info(
                 "elkssecretary.lodge.meeting: no upcoming events "
-                "found for %s (looked 60 days ahead of %s)",
+                "found for %s (looked 180 days ahead of %s)",
                 self.name, self.meeting_date,
             )
 

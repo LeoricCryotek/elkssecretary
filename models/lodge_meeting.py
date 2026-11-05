@@ -293,8 +293,16 @@ class ElksLodgeMeeting(models.Model):
     good_of_order = fields.Text("Good of the Order")
 
     # ── Meeting Money ────────────────────────────────────────────
+    project_dollars_title = fields.Char(
+        "Funds Title", required=True, default="Project Dollars",
+        help="Title used for this meeting on the agenda and minutes. "
+             "The Project Fund remains separate from ENF Funds.",
+    )
     project_dollars_amount = fields.Monetary(
         "Project Dollars", currency_field="currency_id",
+    )
+    enf_funds_amount = fields.Monetary(
+        "ENF Funds Collected", currency_field="currency_id",
     )
     fines_amount = fields.Monetary(
         "Fines", currency_field="currency_id",
@@ -829,6 +837,7 @@ class ElksLodgeMeeting(models.Model):
         )
         if exact:
             self.meeting_money_id = exact.id
+            self.enf_funds_amount = exact.enf_funds_amount
             self.project_dollars_amount = exact.project_dollars_amount
             self.fines_amount = exact.fines_amount
             return
@@ -1292,6 +1301,7 @@ class ElksLodgeMeeting(models.Model):
         vals = {
             'meeting_date': self.meeting_date,
             'project_dollars_amount': self.project_dollars_amount,
+            'enf_funds_amount': self.enf_funds_amount,
             'fines_amount': self.fines_amount,
         }
         if self.meeting_money_id:
@@ -1542,6 +1552,10 @@ class ElksLodgeMeeting(models.Model):
         # directly above the CLOSING: block, where the Secretary
         # naturally reads them out at the end of the meeting.
         self._reorder_project_dollars_before_closing(doc)
+        for para in doc.paragraphs:
+            self._replace_in_paragraph(para, {
+                "Project funds": self.project_dollars_title or "Project Dollars",
+            })
 
         buf = io.BytesIO()
         doc.save(buf)
@@ -1616,9 +1630,14 @@ class ElksLodgeMeeting(models.Model):
                     "_______________________________________________"
                 ),
             "Project Dollars: $__________":
-                "Project Dollars: %s" % _money(self.project_dollars_amount),
+                "%s: %s" % (
+                    self.project_dollars_title or "Project Dollars",
+                    _money(self.project_dollars_amount),
+                ),
             "Fines: $__________":
-                "Fines: %s" % _money(self.fines_amount),
+                "ENF Funds: %s    Fines: %s" % (
+                    _money(self.enf_funds_amount), _money(self.fines_amount),
+                ),
             "Bills of: $__________":
                 "Bills of: %s" % _money(self.bills_amount),
             "Assets: $__________":
@@ -2045,8 +2064,7 @@ class ElksLodgeMeeting(models.Model):
         # Insert right BEFORE Assets:
         assets_p._element.addprevious(motion_el)
 
-    @staticmethod
-    def _reorder_project_dollars_before_closing(doc):
+    def _reorder_project_dollars_before_closing(self, doc):
         """Move the 'Project Dollars: / Fines:' paragraph — plus the
         follow-on 'All birthday dollars go Project funds...' note — to
         sit directly BEFORE the CLOSING: block.
@@ -2064,13 +2082,14 @@ class ElksLodgeMeeting(models.Model):
         references; we work with the wrapper we already have and
         move its _element directly.  Silently skipped if either
         anchor can't be found."""
+        funds_prefix = "%s:" % (self.project_dollars_title or "Project Dollars")
         pd_p = None
         closing_p = None
         # Single pass — capture wrappers as we find them.
         paras_snapshot = list(doc.paragraphs)
         for p in paras_snapshot:
             txt = p.text.strip()
-            if pd_p is None and txt.startswith("Project Dollars:"):
+            if pd_p is None and txt.startswith(funds_prefix):
                 pd_p = p
             if (closing_p is None
                     and "CLOSING:" in txt.upper()):
@@ -2129,8 +2148,9 @@ class ElksLodgeMeeting(models.Model):
                 continue
             if any(k in ctxt for k in stop_keywords):
                 break
-            if (ctxt.startswith("Project Dollars:")
+            if (ctxt.startswith(funds_prefix)
                     or ctxt.startswith("All birthday dollars")
+                    or ctxt.startswith("ENF Funds:")
                     or ctxt.startswith("Fines:")):
                 block_elements.append(candidate)
                 continue

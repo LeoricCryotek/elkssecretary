@@ -44,6 +44,10 @@ class ElksMeetingMoney(models.Model):
         tracking=True,
         help="Total Project Dollars collected (Trustees' cup).",
     )
+    enf_funds_amount = fields.Monetary(
+        "ENF Funds Collected", currency_field="currency_id", tracking=True,
+        help="ENF collections, recorded separately from Project Dollars.",
+    )
     total_amount = fields.Monetary(
         "Total Collected", compute="_compute_total_amount", store=True,
         currency_field="currency_id",
@@ -73,6 +77,10 @@ class ElksMeetingMoney(models.Model):
         help="Running Project Dollars total for this lodge year "
              "through and including this meeting date.",
     )
+    enf_funds_ytd = fields.Monetary(
+        "ENF Funds YTD (Lodge Year)",
+        compute="_compute_project_dollars_ytd", currency_field="currency_id",
+    )
     fines_ytd = fields.Monetary(
         "Fines YTD (Lodge Year)",
         compute="_compute_project_dollars_ytd",
@@ -88,11 +96,11 @@ class ElksMeetingMoney(models.Model):
             else:
                 rec.name = "New Meeting Money"
 
-    @api.depends("fines_amount", "project_dollars_amount")
+    @api.depends("fines_amount", "project_dollars_amount", "enf_funds_amount")
     def _compute_total_amount(self):
         for rec in self:
             rec.total_amount = (rec.fines_amount or 0.0) + \
-                (rec.project_dollars_amount or 0.0)
+                (rec.project_dollars_amount or 0.0) + (rec.enf_funds_amount or 0.0)
 
     @api.depends("meeting_date")
     def _compute_lodge_year(self):
@@ -101,10 +109,11 @@ class ElksMeetingMoney(models.Model):
             rec.lodge_year = label or False
 
     @api.depends("meeting_date", "project_dollars_amount", "fines_amount",
-                 "lodge_year")
+                 "lodge_year", "enf_funds_amount")
     def _compute_project_dollars_ytd(self):
         for rec in self:
             if not rec.meeting_date or not rec.lodge_year:
+                rec.enf_funds_ytd = 0.0
                 rec.project_dollars_ytd = 0.0
                 rec.fines_ytd = 0.0
                 continue
@@ -122,6 +131,7 @@ class ElksMeetingMoney(models.Model):
             rec.project_dollars_ytd = sum(
                 peers.mapped('project_dollars_amount')
             ) + (rec.project_dollars_amount or 0.0)
+            rec.enf_funds_ytd = sum(peers.mapped('enf_funds_amount')) + (rec.enf_funds_amount or 0.0)
             rec.fines_ytd = sum(peers.mapped('fines_amount')) + \
                 (rec.fines_amount or 0.0)
 

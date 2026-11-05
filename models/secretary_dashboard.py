@@ -81,6 +81,10 @@ class ElksSecretaryDashboard(models.TransientModel):
         compute="_compute_counts",
         currency_field='currency_id',
     )
+    meeting_money_enf_funds_ytd = fields.Monetary(
+        "ENF Funds YTD (Lodge Year)", compute="_compute_counts",
+        currency_field="currency_id",
+    )
     meeting_money_this_month_count = fields.Integer(
         "Meeting Money Entries This Month",
         compute="_compute_counts",
@@ -309,12 +313,14 @@ class ElksSecretaryDashboard(models.TransientModel):
                 rec.meeting_money_project_dollars_ytd = sum(
                     ly_meetings.mapped('project_dollars_amount')
                 )
+                rec.meeting_money_enf_funds_ytd = sum(ly_meetings.mapped('enf_funds_amount'))
                 month_start = today.replace(day=1)
                 rec.meeting_money_this_month_count = Meeting.search_count([
                     ('meeting_date', '>=', month_start),
                     ('meeting_date', '<=', today),
                 ])
             except (KeyError, ValueError):
+                rec.meeting_money_enf_funds_ytd = 0.0
                 rec.meeting_money_project_dollars_ytd = 0.0
                 rec.meeting_money_this_month_count = 0
 

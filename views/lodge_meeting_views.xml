@@ -53,7 +53,9 @@
 
                     <group string="Meeting Money">
                         <group>
+                            <field name="project_dollars_title"/>
                             <field name="project_dollars_amount"/>
+                            <field name="enf_funds_amount"/>
                             <field name="fines_amount"/>
                         </group>
                         <group>
@@ -337,7 +339,9 @@
                 <field name="name"/>
                 <field name="exalted_ruler_name"/>
                 <field name="members_present_open" string="Members"/>
+                <field name="project_dollars_title" optional="show"/>
                 <field name="project_dollars_amount"/>
+                <field name="enf_funds_amount"/>
                 <field name="fines_amount"/>
                 <field name="state" widget="badge"
                        decoration-info="state == 'draft'"

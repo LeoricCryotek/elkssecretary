@@ -23,6 +23,7 @@
                         <group string="Money In">
                             <field name="fines_amount"/>
                             <field name="project_dollars_amount"/>
+                            <field name="enf_funds_amount"/>
                             <field name="total_amount" readonly="1"/>
                             <field name="currency_id" invisible="1"/>
                         </group>
@@ -30,6 +31,7 @@
                     <group string="Lodge Year Running Totals (through this meeting)">
                         <field name="fines_ytd" readonly="1"/>
                         <field name="project_dollars_ytd" readonly="1"/>
+                        <field name="enf_funds_ytd" readonly="1"/>
                     </group>
                     <notebook>
                         <page string="Notes" name="notes">
@@ -55,6 +57,7 @@
                 <field name="collected_by"/>
                 <field name="fines_amount" sum="Fines"/>
                 <field name="project_dollars_amount" sum="Project $"/>
+                <field name="enf_funds_amount" sum="ENF Funds"/>
                 <field name="total_amount" sum="Total"/>
                 <field name="currency_id" column_invisible="1"/>
             </list>

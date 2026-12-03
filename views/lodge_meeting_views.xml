@@ -8,10 +8,16 @@
         <field name="arch" type="xml">
             <form>
                 <header>
+                    <!-- Download / Generate / Refresh all available
+                         regardless of state so a Secretary can
+                         re-run any of them on a finalized meeting
+                         without a mandatory re-open-then-re-finalize
+                         dance.  Only Mark Finalized hides when
+                         already finalized (it would be a no-op) and
+                         Re-open hides when already draft. -->
                     <button name="action_download_docx"
                             string="Download Agenda (Word)"
-                            type="object" class="btn-primary"
-                            invisible="state != 'draft'"/>
+                            type="object" class="btn-primary"/>
                     <button name="action_generate_minutes"
                             string="Generate Minutes"
                             type="object" class="btn-primary"
@@ -20,7 +26,6 @@
                     <button name="action_repopulate_from_system"
                             string="Refresh from System"
                             type="object" class="btn-secondary"
-                            invisible="state != 'draft'"
                             confirm="Re-pull Officers, Committees, Propositions, Bills, and auto-generated Deaths/Events?  Manual notes you typed will be kept."/>
                     <button name="action_mark_finalized"
                             string="Mark Finalized"
@@ -29,8 +34,8 @@
                             help="Flip the meeting to Finalized WITHOUT generating a new minutes docx or syncing Meeting Money.  Use this for meetings you don't need a formal minutes document for (e.g. one-off / short meetings)."
                             confirm="Mark this meeting as Finalized without generating a minutes docx?  You can re-open later if needed."/>
                     <button name="action_reopen"
-                            string="Re-open"
-                            type="object" class="btn-secondary"
+                            string="Re-open for Editing"
+                            type="object" class="btn-primary"
                             invisible="state != 'finalized'"
                             help="Flip back to Draft so you can edit sections, re-pull data, or re-generate the minutes."
                             confirm="Re-open this meeting for editing?  It will go back to Draft state."/>
@@ -38,6 +43,22 @@
                            statusbar_visible="draft,finalized"/>
                 </header>
                 <sheet>
+                    <!-- Visible banner when the meeting is locked.
+                         Reminds the Secretary where the Re-open
+                         button is and clarifies that edits made
+                         while finalized still stick — the lock is
+                         soft. -->
+                    <div class="alert alert-info" role="status"
+                         invisible="state != 'finalized'">
+                        <strong>This meeting is Finalized.</strong>
+                        Click <em>Re-open for Editing</em> at the top
+                        of the record to flip it back to Draft so
+                        you can re-pull data from the system,
+                        re-generate the minutes, or add new business
+                        items.  Individual fields below are also
+                        editable directly if you only need a small
+                        correction.
+                    </div>
                     <div class="oe_title">
                         <h1><field name="name" readonly="1"/></h1>
                     </div>

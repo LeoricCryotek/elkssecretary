@@ -412,6 +412,90 @@
         </field>
     </record>
 
+    <!-- ════════ Attendance Graph ════════ -->
+    <!-- Bar chart of members_present_close per meeting_date.  Secretary
+         watches turnout at a glance across the lodge year. -->
+    <record id="view_lodge_meeting_attendance_graph"
+            model="ir.ui.view">
+        <field name="name">elks.lodge.meeting.attendance.graph</field>
+        <field name="model">elks.lodge.meeting</field>
+        <field name="arch" type="xml">
+            <graph string="Meeting Attendance at Closing"
+                   type="bar" sample="1">
+                <field name="meeting_date" interval="day"/>
+                <field name="members_present_close"
+                       type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="view_lodge_meeting_attendance_pivot"
+            model="ir.ui.view">
+        <field name="name">elks.lodge.meeting.attendance.pivot</field>
+        <field name="model">elks.lodge.meeting</field>
+        <field name="arch" type="xml">
+            <pivot string="Meeting Attendance" sample="1">
+                <field name="meeting_date" interval="month"
+                       type="row"/>
+                <field name="members_present_open"
+                       type="measure"/>
+                <field name="members_present_close"
+                       type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_lodge_meeting_attendance_list"
+            model="ir.ui.view">
+        <field name="name">elks.lodge.meeting.attendance.list</field>
+        <field name="model">elks.lodge.meeting</field>
+        <field name="arch" type="xml">
+            <list string="Meeting Attendance" sample="1"
+                  default_order="meeting_date desc">
+                <field name="meeting_date"/>
+                <field name="name"/>
+                <field name="exalted_ruler_name"/>
+                <field name="members_present_open"
+                       string="Members at Open"/>
+                <field name="members_present_close"
+                       string="Members at Close"
+                       sum="Total at Close"/>
+                <field name="state" widget="badge"
+                       decoration-info="state == 'draft'"
+                       decoration-success="state == 'finalized'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_lodge_meeting_attendance"
+            model="ir.actions.act_window">
+        <field name="name">Meeting Attendance</field>
+        <field name="res_model">elks.lodge.meeting</field>
+        <field name="view_mode">graph,pivot,list,form</field>
+        <field name="view_ids"
+               eval="[(5, 0, 0),
+                      (0, 0, {'view_mode': 'graph',
+                              'view_id': ref('view_lodge_meeting_attendance_graph')}),
+                      (0, 0, {'view_mode': 'pivot',
+                              'view_id': ref('view_lodge_meeting_attendance_pivot')}),
+                      (0, 0, {'view_mode': 'list',
+                              'view_id': ref('view_lodge_meeting_attendance_list')}),
+                      (0, 0, {'view_mode': 'form',
+                              'view_id': ref('view_lodge_meeting_form')})]"/>
+        <field name="domain">[('meeting_date', '!=', False)]</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                No meetings recorded yet
+            </p>
+            <p>
+                Attendance data is pulled from the <em>Members Present
+                (Close)</em> field on each finalized lodge meeting.
+                Graphs turnout per month; the pivot breaks out
+                open-vs-close for seeing who drifted out mid-meeting.
+            </p>
+        </field>
+    </record>
+
     <!-- ════════ Generate Wizard ════════ -->
     <record id="view_lodge_meeting_generate_form" model="ir.ui.view">
         <field name="name">elks.lodge.meeting.generate.form</field>

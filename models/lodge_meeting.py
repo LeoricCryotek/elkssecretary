@@ -1328,18 +1328,62 @@ class ElksLodgeMeeting(models.Model):
 
     def action_mark_finalized(self):
         """Flip the meeting to Finalized WITHOUT generating a new
-        minutes docx or syncing Meeting Money.
+        minutes docx.  Still syncs Meeting Money so the newsletter
+        / dashboard totals pick up ENF / Project Dollars / Fines.
 
         Useful for meetings where a formal minutes document isn't
         needed — e.g. short meetings, archival one-offs — but the
         Secretary still wants to lock the record so it stops
         showing up in draft lists."""
         for rec in self:
+            rec._sync_meeting_money_record()
             rec.state = 'finalized'
             rec.message_post(body=_(
                 "Meeting marked Finalized by %s "
                 "(no minutes document generated)."
             ) % self.env.user.name)
+
+    # ── Auto-sync Meeting Money on every save ────────────────────
+    # Without this, ENF / Project Dollars / Fines only flow to the
+    # elks.meeting.money record (which newsletters, dashboards, and
+    # YTD totals read from) when the meeting is finalized.  That
+    # means a Secretary who edits the ENF figure on a Finalized
+    # meeting, or enters a value on a Draft, sees nothing change
+    # downstream until they re-finalize.  These overrides push the
+    # values on every create / write where a tracked field changed.
+    _SYNC_FIELDS = (
+        'project_dollars_amount',
+        'enf_funds_amount',
+        'fines_amount',
+        'meeting_date',
+    )
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        records = super().create(vals_list)
+        for rec in records:
+            try:
+                rec._sync_meeting_money_record()
+            except Exception:
+                _logger.warning(
+                    "elkssecretary: meeting-money auto-sync failed "
+                    "on create for lodge meeting %s", rec.id,
+                )
+        return records
+
+    def write(self, vals):
+        res = super().write(vals)
+        if any(f in vals for f in self._SYNC_FIELDS):
+            for rec in self:
+                try:
+                    rec._sync_meeting_money_record()
+                except Exception:
+                    _logger.warning(
+                        "elkssecretary: meeting-money auto-sync "
+                        "failed on write for lodge meeting %s",
+                        rec.id,
+                    )
+        return res
 
     # ── DOCX generation ──────────────────────────────────────────
     def action_generate_minutes(self):

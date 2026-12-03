@@ -22,10 +22,18 @@
                             type="object" class="btn-secondary"
                             invisible="state != 'draft'"
                             confirm="Re-pull Officers, Committees, Propositions, Bills, and auto-generated Deaths/Events?  Manual notes you typed will be kept."/>
+                    <button name="action_mark_finalized"
+                            string="Mark Finalized"
+                            type="object" class="btn-secondary"
+                            invisible="state != 'draft'"
+                            help="Flip the meeting to Finalized WITHOUT generating a new minutes docx or syncing Meeting Money.  Use this for meetings you don't need a formal minutes document for (e.g. one-off / short meetings)."
+                            confirm="Mark this meeting as Finalized without generating a minutes docx?  You can re-open later if needed."/>
                     <button name="action_reopen"
                             string="Re-open"
-                            type="object"
-                            invisible="state != 'finalized'"/>
+                            type="object" class="btn-secondary"
+                            invisible="state != 'finalized'"
+                            help="Flip back to Draft so you can edit sections, re-pull data, or re-generate the minutes."
+                            confirm="Re-open this meeting for editing?  It will go back to Draft state."/>
                     <field name="state" widget="statusbar"
                            statusbar_visible="draft,finalized"/>
                 </header>

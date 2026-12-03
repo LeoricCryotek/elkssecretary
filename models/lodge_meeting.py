@@ -1318,8 +1318,28 @@ class ElksLodgeMeeting(models.Model):
                 self.meeting_money_id = Meeting.create(vals).id
 
     def action_reopen(self):
+        """Flip the meeting back to draft so it can be edited again.
+        Posts to chatter for the audit trail."""
         for rec in self:
             rec.state = 'draft'
+            rec.message_post(body=_(
+                "Meeting re-opened to Draft by %s."
+            ) % self.env.user.name)
+
+    def action_mark_finalized(self):
+        """Flip the meeting to Finalized WITHOUT generating a new
+        minutes docx or syncing Meeting Money.
+
+        Useful for meetings where a formal minutes document isn't
+        needed — e.g. short meetings, archival one-offs — but the
+        Secretary still wants to lock the record so it stops
+        showing up in draft lists."""
+        for rec in self:
+            rec.state = 'finalized'
+            rec.message_post(body=_(
+                "Meeting marked Finalized by %s "
+                "(no minutes document generated)."
+            ) % self.env.user.name)
 
     # ── DOCX generation ──────────────────────────────────────────
     def action_generate_minutes(self):
@@ -2765,6 +2785,12 @@ class ElksLodgeMeetingReportLog(models.Model):
             ('res.partner', 'Contact'),
             ('elks.membership.application', 'Membership Application'),
             ('project.task', 'Event / Task'),
+            # Fallback targets when the primary source record
+            # isn't resolvable — logging code falls back to the
+            # proposition/motion line itself.
+            ('elks.lodge.meeting.proposition', 'Membership Item'),
+            ('elks.lodge.meeting.motion', 'Motion'),
+            ('elks.lodge.meeting', 'Lodge Meeting'),
         ],
         string="Open Record", compute="_compute_resource_ref",
         help="Click through to the source record.",
@@ -2778,8 +2804,26 @@ class ElksLodgeMeetingReportLog(models.Model):
 
     @api.depends("res_model", "res_id")
     def _compute_resource_ref(self):
+        """Build the Reference value only when the res_model is in
+        THIS field's selection whitelist.  Writing a Reference value
+        whose model isn't in the selection list raises ValueError at
+        read time and crashes any UI loading the record.  Whenever
+        the res_model isn't one we can open from here, the ref stays
+        False — the res_model / res_id columns are still visible in
+        the list, just not clickable."""
+        allowed = {
+            model_name
+            for (model_name, _label) in (
+                self._fields['resource_ref'].selection
+                if not callable(self._fields['resource_ref'].selection)
+                else self._fields['resource_ref'].selection(self)
+            )
+        }
         for rec in self:
-            if rec.res_model and rec.res_id:
-                rec.resource_ref = "%s,%d" % (rec.res_model, rec.res_id)
+            if rec.res_model and rec.res_id \
+                    and rec.res_model in allowed:
+                rec.resource_ref = "%s,%d" % (
+                    rec.res_model, rec.res_id,
+                )
             else:
                 rec.resource_ref = False
